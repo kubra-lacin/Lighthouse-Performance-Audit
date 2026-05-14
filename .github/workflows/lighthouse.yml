@@ -1,0 +1,414 @@
+# ============================================================
+# .github/workflows/lighthouse.yml
+#
+# GitHub Actions Workflow: Automated Lighthouse CI Audit
+# ============================================================
+#
+# PURPOSE:
+#   Automatically runs Lighthouse performance, accessibility,
+#   SEO, and best-practices audits on every push and pull request.
+#   Fails the pipeline if scores fall below defined thresholds
+#   in lighthouserc.js.
+#
+# TRIGGERS:
+#   - push to main or develop branches
+#   - pull_request targeting main
+#   - manual trigger (workflow_dispatch)
+#
+# JOBS:
+#   1. lighthouse-audit  — Runs Lighthouse CI against a local server
+#   2. upload-reports    — Uploads HTML/JSON reports as artifacts
+# ============================================================
+
+name: 🔦 Lighthouse Performance Audit
+
+on:
+  # Run on every push to main and develop
+  push:
+    branches:
+      - main
+      - develop
+
+  # Run on every PR targeting main (before merging)
+  pull_request:
+    branches:
+      - main
+
+  # Allow manual trigger from GitHub Actions UI
+  workflow_dispatch:
+    inputs:
+      debug_mode:
+        description: 'Enable verbose Lighthouse logging'
+        required: false
+        default: 'false'
+        type: boolean
+
+# Cancel in-progress runs when a new run is triggered (saves CI minutes)
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+
+  # ────────────────────────────────────────────────────────────
+  # JOB 1: lighthouse-audit
+  # Runs Lighthouse CI with headless Chrome
+  # ────────────────────────────────────────────────────────────
+  lighthouse-audit:
+    name: 🔦 Lighthouse CI Audit
+    runs-on: ubuntu-latest   # Use latest Ubuntu runner
+
+    # Environment variables available to all steps
+    env:
+      # LHCI token for uploading to a dedicated LHCI server (optional)
+      # Set this secret in: Settings → Secrets and Variables → Actions
+      LHCI_GITHUB_APP_TOKEN: ${{ secrets.LHCI_GITHUB_APP_TOKEN }}
+
+    steps:
+
+      # ── Step 1: Checkout repository ──────────────────────────
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # Fetch full history for accurate diff reporting
+          fetch-depth: 0
+
+      # ── Step 2: Setup Node.js ─────────────────────────────────
+      - name: 🟢 Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'   # LTS version
+          # Cache npm dependencies for faster subsequent runs
+          cache: 'npm'
+
+      # ── Step 3: Install dependencies ─────────────────────────
+      - name: 📦 Install dependencies
+        run: |
+          npm ci   # Clean install (faster + deterministic vs npm install)
+          echo "✅ Dependencies installed"
+
+      # ── Step 4: Install Lighthouse CI globally ────────────────
+      - name: 🔦 Install Lighthouse CI
+        run: |
+          npm install -g @lhci/cli@0.14.x
+          echo "✅ LHCI version: $(lhci --version)"
+
+      # ── Step 5: Install & verify Chrome ──────────────────────
+      # Ubuntu latest runners include Chrome, but we pin the version
+      - name: 🌐 Verify Google Chrome (Headless)
+        run: |
+          google-chrome --version
+          echo "✅ Chrome is available for headless auditing"
+
+      # ── Step 6: Build the project (if applicable) ────────────
+      # Skip or modify this step if you use a different build tool
+      - name: 🔨 Build project
+        run: |
+          # For this demo, we just copy files to a dist folder
+          # In a real project, this might be: npm run build
+          mkdir -p dist
+          cp -r bad-version dist/
+          cp -r good-version dist/
+          cp -r images dist/ 2>/dev/null || true
+          echo "✅ Build complete. Files ready in ./dist"
+
+      # ── Step 7: Start local static server ────────────────────
+      # Lighthouse CI needs a running server to audit.
+      # We use 'serve' to spin up a static file server.
+      - name: 🚀 Start local static server
+        run: |
+          # Install serve globally
+          npm install -g serve
+
+          # Start server in background on port 8080
+          serve -s dist -l 8080 &
+
+          # Store the PID for clean shutdown later
+          echo "SERVER_PID=$!" >> $GITHUB_ENV
+
+          # Wait for server to become ready (max 15 seconds)
+          echo "⏳ Waiting for server to be ready..."
+          for i in $(seq 1 15); do
+            if curl -s http://localhost:8080 > /dev/null; then
+              echo "✅ Server is ready at http://localhost:8080"
+              break
+            fi
+            echo "  Attempt $i/15 — waiting..."
+            sleep 1
+          done
+
+      # ── Step 8: Run Lighthouse CI ─────────────────────────────
+      # This is the CORE audit step.
+      # lhci autorun reads lighthouserc.js for configuration.
+      # Exit code 1 = assertion failures (scores below threshold)
+      - name: 🔦 Run Lighthouse CI
+        id: lhci
+        run: |
+          echo "🔍 Starting Lighthouse audit..."
+          echo "   URLs: http://localhost:8080/bad-version/"
+          echo "   Config: lighthouserc.js"
+          echo "   Runs per URL: 3"
+          echo ""
+
+          # Run LHCI with verbose output if debug_mode is enabled
+          if [ "${{ github.event.inputs.debug_mode }}" = "true" ]; then
+            lhci autorun --config=lighthouserc.js --verbose
+          else
+            lhci autorun --config=lighthouserc.js
+          fi
+
+          echo "✅ Lighthouse CI completed"
+
+        # Continue workflow even if Lighthouse fails (so we can upload reports)
+        # Change to `continue-on-error: false` to hard-fail on score violations
+        continue-on-error: true
+
+      # ── Step 9: Parse and display score summary ────────────────
+      - name: 📊 Display Score Summary
+        if: always()
+        run: |
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          echo "      LIGHTHOUSE AUDIT RESULTS SUMMARY"
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+
+          # Find the most recent JSON report and parse scores
+          REPORT=$(find lighthouse-reports -name "*.json" | sort -r | head -1)
+
+          if [ -f "$REPORT" ]; then
+            echo "📄 Report: $REPORT"
+            echo ""
+
+            # Use node to parse the JSON report and display scores
+            node -e "
+              const fs = require('fs');
+              const report = JSON.parse(fs.readFileSync('$REPORT', 'utf8'));
+              const cats = report.categories;
+              const scores = {
+                'Performance':     Math.round((cats.performance?.score     ?? 0) * 100),
+                'Accessibility':   Math.round((cats.accessibility?.score   ?? 0) * 100),
+                'Best Practices':  Math.round((cats['best-practices']?.score ?? 0) * 100),
+                'SEO':             Math.round((cats.seo?.score             ?? 0) * 100),
+              };
+
+              const getEmoji = (score) => score >= 90 ? '🟢' : score >= 50 ? '🟡' : '🔴';
+
+              Object.entries(scores).forEach(([name, score]) => {
+                const bar = '█'.repeat(Math.floor(score/10)) + '░'.repeat(10 - Math.floor(score/10));
+                console.log(getEmoji(score) + ' ' + name.padEnd(18) + bar + ' ' + score + '/100');
+              });
+
+              // Core Web Vitals
+              const audits = report.audits;
+              console.log('');
+              console.log('Core Web Vitals:');
+              console.log('  LCP  (Largest Contentful Paint):  ' + audits['largest-contentful-paint']?.displayValue);
+              console.log('  CLS  (Cumulative Layout Shift):   ' + audits['cumulative-layout-shift']?.displayValue);
+              console.log('  TBT  (Total Blocking Time):       ' + audits['total-blocking-time']?.displayValue);
+              console.log('  FCP  (First Contentful Paint):    ' + audits['first-contentful-paint']?.displayValue);
+              console.log('  SI   (Speed Index):               ' + audits['speed-index']?.displayValue);
+            " 2>/dev/null || echo "⚠️  Could not parse JSON report"
+          else
+            echo "⚠️  No JSON report found in ./lighthouse-reports"
+          fi
+
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+
+      # ── Step 10: Upload reports as GitHub Artifacts ───────────
+      # Reports are downloadable from the Actions run page
+      - name: 📤 Upload Lighthouse Reports
+        if: always()   # Upload even if audit failed
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-reports-${{ github.run_number }}
+          path: lighthouse-reports/
+          # Keep reports for 30 days
+          retention-days: 30
+
+      # ── Step 11: Post score summary as PR comment ─────────────
+      # Only runs on pull requests
+      - name: 💬 Comment on PR with Lighthouse Scores
+        if: github.event_name == 'pull_request' && always()
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+
+            // Find the latest JSON report
+            const reportsDir = './lighthouse-reports';
+            let reportData = null;
+
+            try {
+              const files = fs.readdirSync(reportsDir)
+                .filter(f => f.endsWith('.json'))
+                .sort()
+                .reverse();
+
+              if (files.length > 0) {
+                reportData = JSON.parse(fs.readFileSync(path.join(reportsDir, files[0]), 'utf8'));
+              }
+            } catch (e) {
+              console.log('Could not read report:', e.message);
+            }
+
+            const getEmoji = (score) => score >= 90 ? '🟢' : score >= 50 ? '🟡' : '🔴';
+            const fmt = (score) => `**${Math.round(score * 100)}/100**`;
+
+            let body = `## 🔦 Lighthouse Audit Results\n\n`;
+            body += `_Run #${{ github.run_number }} • Commit \`${{ github.sha }}`.substring(0, 7) + `\`_\n\n`;
+
+            if (reportData) {
+              const cats = reportData.categories;
+              body += `| Category | Score | Status |\n`;
+              body += `|----------|-------|--------|\n`;
+              body += `| Performance | ${fmt(cats.performance?.score ?? 0)} | ${getEmoji(cats.performance?.score * 100)} |\n`;
+              body += `| Accessibility | ${fmt(cats.accessibility?.score ?? 0)} | ${getEmoji(cats.accessibility?.score * 100)} |\n`;
+              body += `| Best Practices | ${fmt(cats['best-practices']?.score ?? 0)} | ${getEmoji(cats['best-practices']?.score * 100)} |\n`;
+              body += `| SEO | ${fmt(cats.seo?.score ?? 0)} | ${getEmoji(cats.seo?.score * 100)} |\n\n`;
+
+              const audits = reportData.audits;
+              body += `**Core Web Vitals:**\n`;
+              body += `- LCP: \`${audits['largest-contentful-paint']?.displayValue}\`\n`;
+              body += `- CLS: \`${audits['cumulative-layout-shift']?.displayValue}\`\n`;
+              body += `- TBT: \`${audits['total-blocking-time']?.displayValue}\`\n`;
+            } else {
+              body += `⚠️ Could not parse Lighthouse report. Check the [workflow logs](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) for details.\n`;
+            }
+
+            body += `\n📥 [Download full reports](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})\n`;
+            body += `\n> Thresholds: Performance ≥ 80, Accessibility ≥ 90, SEO ≥ 80`;
+
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: body
+            });
+
+      # ── Step 12: Clean up server ──────────────────────────────
+      - name: 🧹 Stop static server
+        if: always()
+        run: |
+          if [ -n "$SERVER_PID" ]; then
+            kill $SERVER_PID 2>/dev/null || true
+            echo "✅ Server stopped"
+          fi
+
+      # ── Step 13: Fail job if assertions failed ─────────────────
+      # Since we used continue-on-error on the LHCI step,
+      # we explicitly fail here so the job result is correct
+      - name: ✅ Check assertion results
+        if: steps.lhci.outcome == 'failure'
+        run: |
+          echo "❌ Lighthouse CI assertions FAILED."
+          echo "   One or more scores did not meet the thresholds defined in lighthouserc.js"
+          echo ""
+          echo "   Required thresholds:"
+          echo "     Performance:   ≥ 80"
+          echo "     Accessibility: ≥ 90"
+          echo "     SEO:           ≥ 80"
+          echo ""
+          echo "   Fix the issues flagged in the Lighthouse report and re-push."
+          echo ""
+          echo "📥 Download the full HTML report from the 'lighthouse-reports' artifact above."
+          exit 1   # Fail the job
+
+
+  # ────────────────────────────────────────────────────────────
+  # JOB 2: compare-versions (optional bonus job)
+  # Runs BOTH bad-version and good-version for comparison
+  # Only runs on manual dispatch or PRs tagged 'comparison'
+  # ────────────────────────────────────────────────────────────
+  compare-versions:
+    name: 📊 Compare Bad vs Good Version
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch'
+
+    steps:
+      - name: 📥 Checkout
+        uses: actions/checkout@v4
+
+      - name: 🟢 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: 📦 Install dependencies
+        run: npm ci
+
+      - name: 🔦 Install LHCI
+        run: npm install -g @lhci/cli@0.14.x
+
+      - name: 🚀 Start server
+        run: |
+          npm install -g serve
+          serve -s . -l 8080 &
+          sleep 3
+          echo "✅ Server ready"
+
+      - name: 🔍 Audit BAD version
+        run: |
+          lhci collect \
+            --url=http://localhost:8080/bad-version/ \
+            --numberOfRuns=1 \
+            --settings.chromeFlags="--headless --no-sandbox --disable-gpu" \
+            --settings.onlyCategories="performance,accessibility,seo" \
+            --output-dir=./reports-bad
+
+          echo "BAD_LCP=$(node -e "
+            const r = require('./reports-bad/' + require('fs').readdirSync('./reports-bad').find(f=>f.endsWith('.json')));
+            console.log(r.audits['largest-contentful-paint'].displayValue);
+          ")" >> $GITHUB_ENV
+        continue-on-error: true
+
+      - name: 🔍 Audit GOOD version
+        run: |
+          lhci collect \
+            --url=http://localhost:8080/good-version/ \
+            --numberOfRuns=1 \
+            --settings.chromeFlags="--headless --no-sandbox --disable-gpu" \
+            --settings.onlyCategories="performance,accessibility,seo" \
+            --output-dir=./reports-good
+        continue-on-error: true
+
+      - name: 📊 Print Comparison
+        run: |
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          echo "        BAD VERSION vs GOOD VERSION — COMPARISON"
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          node -e "
+            const fs = require('fs');
+            const getReport = (dir) => {
+              const files = fs.readdirSync(dir).filter(f => f.endsWith('.json'));
+              return files.length ? JSON.parse(fs.readFileSync(dir + '/' + files[0], 'utf8')) : null;
+            };
+            const bad  = getReport('./reports-bad');
+            const good = getReport('./reports-good');
+            if (!bad || !good) { console.log('Could not load both reports'); process.exit(0); }
+
+            const categories = ['performance', 'accessibility', 'seo'];
+            const labels = { performance: 'Performance', accessibility: 'Accessibility', seo: 'SEO' };
+
+            console.log('Category         Bad    Good   Delta');
+            console.log('─'.repeat(50));
+            categories.forEach(cat => {
+              const bScore = Math.round((bad.categories[cat]?.score  ?? 0) * 100);
+              const gScore = Math.round((good.categories[cat]?.score ?? 0) * 100);
+              const delta = gScore - bScore;
+              const arrow = delta > 0 ? '⬆' : delta < 0 ? '⬇' : '=';
+              console.log(labels[cat].padEnd(16) + bScore.toString().padStart(5) + gScore.toString().padStart(7) + ('  ' + arrow + (delta > 0 ? '+' : '') + delta).padStart(10));
+            });
+          " 2>/dev/null
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+
+      - name: 📤 Upload comparison reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: comparison-reports-${{ github.run_number }}
+          path: |
+            reports-bad/
+            reports-good/
+          retention-days: 14
