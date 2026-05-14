@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<!-- GOOD VERSION: Lighthouse best practices applied -->
+<!-- ✅ All performance, accessibility, and SEO anti-patterns resolved -->
+<html lang="en"> <!-- ✅ lang attribute for screen readers and SEO -->
+<head>
+  <!-- ✅ Charset declared early -->
+  <meta charset="UTF-8">
+
+  <!-- ✅ Viewport meta tag — required for mobile/SEO -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- ✅ Descriptive meta description — improves SEO click-through rate -->
+  <meta name="description" content="Discover classic and modern books at unbeatable prices. Browse our curated collection of literature, fiction, and more.">
+
+  <!-- ✅ Open Graph tags for social sharing (SEO bonus) -->
+  <meta property="og:title" content="The Good Bookstore — Classic Literature">
+  <meta property="og:description" content="Curated classic books at great prices.">
+  <meta property="og:type" content="website">
+
+  <!-- ✅ Canonical URL to avoid duplicate content -->
+  <link rel="canonical" href="https://example.com/bookstore">
+
+  <title>The Good Bookstore — Classic Literature</title>
+
+  <!-- ✅ Preconnect to Google Fonts to reduce DNS + connection time -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+  <!-- ✅ Font loaded with display=swap — non-render-blocking -->
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Source+Serif+4:wght@400;600&display=swap" rel="stylesheet">
+
+  <!-- ✅ Preload LCP image (the hero/first visible large image) -->
+  <link rel="preload" as="image" href="images/hero-banner.webp">
+
+  <style>
+    /* ✅ CSS custom properties for consistent theming */
+    :root {
+      --color-bg: #faf8f5;
+      --color-surface: #ffffff;
+      --color-text-primary: #1a1a2e;
+      --color-text-secondary: #4a4a6a;
+      --color-accent: #c0392b;
+      --color-nav-bg: #1a1a2e;
+      --color-nav-text: #f0ece4;
+      --radius: 12px;
+      --shadow: 0 4px 20px rgba(0,0,0,0.08);
+    }
+
+    /* ✅ Box-sizing reset — prevents layout issues */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Source Serif 4', Georgia, serif;
+      background-color: var(--color-bg);
+      color: var(--color-text-primary);
+      /* ✅ Defined text rendering for performance */
+      text-rendering: optimizeSpeed;
+    }
+
+    /* ✅ Skip-to-content link for keyboard navigation (WCAG 2.4.1) */
+    .skip-link {
+      position: absolute;
+      top: -100%;
+      left: 16px;
+      background: var(--color-accent);
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 0 0 8px 8px;
+      font-weight: 600;
+      z-index: 9999;
+      transition: top 0.2s;
+    }
+    .skip-link:focus {
+      top: 0;
+    }
+
+    /* ✅ Navigation with semantic role */
+    .site-nav {
+      background: var(--color-nav-bg);
+      padding: 0 40px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      height: 64px;
+    }
+
+    .site-nav .logo {
+      font-family: 'Playfair Display', serif;
+      color: var(--color-nav-text);
+      font-size: 1.3rem;
+      letter-spacing: 0.02em;
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 8px;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    /* ✅ Adequate contrast ratio (7:1 on dark background) */
+    .nav-links a {
+      color: var(--color-nav-text);
+      text-decoration: none;
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      transition: background 0.2s;
+    }
+
+    .nav-links a:hover,
+    .nav-links a:focus {
+      background: rgba(255,255,255,0.15);
+      outline: 2px solid var(--color-nav-text);
+      outline-offset: 2px;
+    }
+
+    /* ✅ Hero with defined dimensions — prevents CLS */
+    .hero {
+      width: 100%;
+      height: 480px;
+      background: var(--color-nav-bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--color-nav-text);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: url('images/hero-banner.webp') center/cover no-repeat;
+      opacity: 0.3;
+    }
+
+    .hero-content {
+      position: relative;
+      z-index: 1;
+      text-align: center;
+      padding: 0 20px;
+    }
+
+    /* ✅ Proper semantic heading with correct contrast */
+    .hero h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      margin: 0 0 16px;
+      line-height: 1.2;
+    }
+
+    .hero p {
+      font-size: 1.1rem;
+      opacity: 0.9;
+      max-width: 500px;
+      margin: 0 auto 28px;
+    }
+
+    /* ✅ Accessible CTA button — minimum 44x44px touch target */
+    .cta-button {
+      display: inline-block;
+      background: var(--color-accent);
+      color: #ffffff;
+      padding: 14px 32px;  /* ✅ Well above 44px height */
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+      /* ✅ Visible focus indicator */
+    }
+
+    .cta-button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+    }
+
+    .cta-button:focus-visible {
+      outline: 3px solid #fff;
+      outline-offset: 3px;
+    }
+
+    /* ✅ Section landmark */
+    .books-section {
+      max-width: 1200px;
+      margin: 60px auto;
+      padding: 0 40px;
+    }
+
+    .section-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 2rem;
+      color: var(--color-text-primary);
+      margin: 0 0 32px;
+    }
+
+    .books-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 24px;
+    }
+
+    .book-card {
+      background: var(--color-surface);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .book-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.12);
+    }
+
+    /* ✅ Explicit dimensions on image container — prevents CLS */
+    .book-card .image-wrapper {
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      overflow: hidden;
+      background: #e8e4dc; /* ✅ Placeholder color while image loads */
+    }
+
+    /* ✅ Images fill container properly */
+    .book-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      /* ✅ Smooth loading transition */
+      transition: opacity 0.3s;
+    }
+
+    .book-info {
+      padding: 20px;
+    }
+
+    .book-info h2 {
+      margin: 0 0 8px;
+      font-family: 'Playfair Display', serif;
+      font-size: 1.1rem;
+      color: var(--color-text-primary);
+    }
+
+    /* ✅ Sufficient contrast ratio for secondary text (WCAG AA: 4.5:1) */
+    .book-description {
+      font-size: 0.875rem;
+      color: var(--color-text-secondary); /* #4a4a6a on #fff = ~7:1 contrast */
+      line-height: 1.6;
+      margin: 0 0 16px;
+    }
+
+    .book-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .price {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--color-accent);
+    }
+
+    /* ✅ Properly sized, accessible button with aria-label */
+    .add-to-cart {
+      background: var(--color-text-primary);
+      color: #fff;
+      border: none;
+      padding: 10px 20px; /* ✅ Min 44px height satisfied */
+      border-radius: 6px;
+      font-size: 0.875rem;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.2s;
+      min-height: 44px; /* ✅ WCAG 2.5.5 touch target */
+    }
+
+    .add-to-cart:hover {
+      background: var(--color-accent);
+    }
+
+    .add-to-cart:focus-visible {
+      outline: 3px solid var(--color-accent);
+      outline-offset: 2px;
+    }
+
+    /* ✅ Footer with adequate contrast */
+    footer {
+      background: var(--color-nav-bg);
+      color: var(--color-nav-text); /* ✅ #f0ece4 on #1a1a2e = high contrast */
+      text-align: center;
+      padding: 48px 40px;
+      margin-top: 80px;
+    }
+
+    footer p {
+      margin: 0;
+      font-size: 0.9rem;
+      opacity: 0.85;
+    }
+
+    /* ✅ Responsive design */
+    @media (max-width: 768px) {
+      .site-nav {
+        padding: 0 20px;
+      }
+      .books-section {
+        padding: 0 20px;
+        margin: 40px auto;
+      }
+      .hero {
+        height: 380px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ✅ Skip navigation link for keyboard/screen reader users -->
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <!-- ✅ Semantic <nav> with aria-label -->
+  <nav class="site-nav" aria-label="Main navigation">
+    <div class="logo" aria-label="The Good Bookstore home">📚 The Good Bookstore</div>
+    <ul class="nav-links" role="list">
+      <li><a href="#" aria-current="page">Home</a></li>
+      <li><a href="#">Books</a></li>
+      <li><a href="#">About</a></li>
+      <li><a href="#">Contact</a></li>
+    </ul>
+  </nav>
+
+  <!-- ✅ Semantic <main> landmark with id for skip link -->
+  <main id="main-content">
+
+    <!-- ✅ <section> with aria-labelledby for screen reader landmark -->
+    <section class="hero" aria-labelledby="hero-heading">
+      <div class="hero-content">
+        <!-- ✅ Proper h1 — only one per page, semantically correct -->
+        <h1 id="hero-heading">Discover Your Next Favourite Book</h1>
+        <p>Curated classics and modern masterpieces, delivered to your door.</p>
+        <a href="#books" class="cta-button">Browse Our Collection</a>
+      </div>
+    </section>
+
+    <!-- ✅ Books section with semantic heading hierarchy -->
+    <section class="books-section" id="books" aria-labelledby="books-heading">
+      <h2 class="section-title" id="books-heading">Featured Books</h2>
+
+      <div class="books-grid">
+
+        <article class="book-card">
+          <div class="image-wrapper">
+            <!-- ✅ WebP format — ~30% smaller than PNG/JPEG -->
+            <!-- ✅ Descriptive alt text — meaningful for screen readers -->
+            <!-- ✅ width + height attributes — prevents CLS -->
+            <!-- ✅ LCP image: eager loading (it's above the fold) -->
+            <img
+              src="images/book1.webp"
+              alt="The Great Gatsby book cover — F. Scott Fitzgerald"
+              width="400"
+              height="250"
+              loading="eager"
+              decoding="async"
+            >
+          </div>
+          <div class="book-info">
+            <h2>The Great Gatsby</h2>
+            <p class="book-description">A classic American novel about the roaring twenties and the illusion of the American Dream.</p>
+            <div class="book-footer">
+              <span class="price" aria-label="Price: 12 dollars 99 cents">$12.99</span>
+              <!-- ✅ Accessible button with descriptive aria-label -->
+              <button
+                class="add-to-cart"
+                type="button"
+                aria-label="Add The Great Gatsby to cart"
+              >Add to Cart</button>
+            </div>
+          </div>
+        </article>
+
+        <article class="book-card">
+          <div class="image-wrapper">
+            <!-- ✅ Below-fold images use lazy loading — saves bandwidth, improves LCP -->
+            <img
+              src="images/book2.webp"
+              alt="To Kill a Mockingbird book cover — Harper Lee"
+              width="400"
+              height="250"
+              loading="lazy"
+              decoding="async"
+            >
+          </div>
+          <div class="book-info">
+            <h2>To Kill a Mockingbird</h2>
+            <p class="book-description">Harper Lee's Pulitzer Prize winning masterwork of honor and injustice in the American South.</p>
+            <div class="book-footer">
+              <span class="price" aria-label="Price: 10 dollars 99 cents">$10.99</span>
+              <button class="add-to-cart" type="button" aria-label="Add To Kill a Mockingbird to cart">Add to Cart</button>
+            </div>
+          </div>
+        </article>
+
+        <article class="book-card">
+          <div class="image-wrapper">
+            <img
+              src="images/book3.webp"
+              alt="1984 book cover — George Orwell"
+              width="400"
+              height="250"
+              loading="lazy"
+              decoding="async"
+            >
+          </div>
+          <div class="book-info">
+            <h2>1984</h2>
+            <p class="book-description">George Orwell's chilling dystopian novel about totalitarianism, surveillance, and the loss of freedom.</p>
+            <div class="book-footer">
+              <span class="price" aria-label="Price: 9 dollars 99 cents">$9.99</span>
+              <button class="add-to-cart" type="button" aria-label="Add 1984 to cart">Add to Cart</button>
+            </div>
+          </div>
+        </article>
+
+        <article class="book-card">
+          <div class="image-wrapper">
+            <img
+              src="images/book4.webp"
+              alt="Brave New World book cover — Aldous Huxley"
+              width="400"
+              height="250"
+              loading="lazy"
+              decoding="async"
+            >
+          </div>
+          <div class="book-info">
+            <h2>Brave New World</h2>
+            <p class="book-description">Aldous Huxley's dystopian novel set in a futuristic World State controlled by technology.</p>
+            <div class="book-footer">
+              <span class="price" aria-label="Price: 11 dollars 99 cents">$11.99</span>
+              <button class="add-to-cart" type="button" aria-label="Add Brave New World to cart">Add to Cart</button>
+            </div>
+          </div>
+        </article>
+
+        <article class="book-card">
+          <div class="image-wrapper">
+            <img
+              src="images/book5.webp"
+              alt="The Catcher in the Rye book cover — J.D. Salinger"
+              width="400"
+              height="250"
+              loading="lazy"
+              decoding="async"
+            >
+          </div>
+          <div class="book-info">
+            <h2>The Catcher in the Rye</h2>
+            <p class="book-description">J.D. Salinger's iconic novel about teenage angst, alienation, and the search for authenticity.</p>
+            <div class="book-footer">
+              <span class="price" aria-label="Price: 8 dollars 99 cents">$8.99</span>
+              <button class="add-to-cart" type="button" aria-label="Add The Catcher in the Rye to cart">Add to Cart</button>
+            </div>
+          </div>
+        </article>
+
+        <article class="book-card">
+          <div class="image-wrapper">
+            <img
+              src="images/book6.webp"
+              alt="Of Mice and Men book cover — John Steinbeck"
+              width="400"
+              height="250"
+              loading="lazy"
+              decoding="async"
+            >
+          </div>
+          <div class="book-info">
+            <h2>Of Mice and Men</h2>
+            <p class="book-description">Steinbeck's powerful novella about the friendship between two displaced migrant ranch workers.</p>
+            <div class="book-footer">
+              <span class="price" aria-label="Price: 7 dollars 99 cents">$7.99</span>
+              <button class="add-to-cart" type="button" aria-label="Add Of Mice and Men to cart">Add to Cart</button>
+            </div>
+          </div>
+        </article>
+
+      </div>
+    </section>
+
+  </main>
+
+  <footer>
+    <!-- ✅ High contrast text -->
+    <p>© 2026 The Good Bookstore. All rights reserved.</p>
+    <!-- ✅ Structured data could be added here with JSON-LD for SEO -->
+  </footer>
+
+  <!-- ✅ Non-blocking script: placed at end of body, uses defer -->
+  <!-- ✅ No synchronous XHR, no blocking main thread computation -->
+  <script defer src="app.js"></script>
+
+  <!-- ✅ JSON-LD Structured Data for SEO (helps Google understand page content) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Store",
+    "name": "The Good Bookstore",
+    "description": "Discover classic and modern books at unbeatable prices.",
+    "url": "https://example.com/bookstore",
+    "sameAs": [],
+    "offers": {
+      "@type": "AggregateOffer",
+      "priceCurrency": "USD"
+    }
+  }
+  </script>
+
+</body>
+</html>

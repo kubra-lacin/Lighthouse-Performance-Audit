@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<!-- BAD VERSION: Intentionally contains performance, accessibility, and SEO anti-patterns -->
+<!-- ⚠️  DO NOT USE AS REFERENCE — This is for Lighthouse audit demonstration only -->
+<html>
+<head>
+  <!-- ❌ Missing: <meta name="description"> — SEO fail -->
+  <!-- ❌ Missing: <meta name="viewport"> — Mobile/SEO fail -->
+  <!-- ❌ Missing: lang attribute on <html> — Accessibility fail -->
+  <title>Bookstore</title>
+
+  <!-- ❌ RENDER-BLOCKING: External CSS loaded synchronously before body content -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=block">
+
+  <!-- ❌ RENDER-BLOCKING: Script in <head> without defer/async — blocks HTML parsing -->
+  <script src="analytics-blocker.js"></script>
+
+  <style>
+    /* ❌ No CSS reset, no performance considerations */
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background-color: #f0f0f0;
+    }
+
+    .hero {
+      width: 100%;
+      height: 600px;
+      background-color: #333;
+      background: url('images/hero-banner.webp') center/cover no-repeat;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+    }
+
+    /* ❌ Very low contrast ratio — accessibility fail (WCAG AA requires 4.5:1) */
+    .low-contrast-text {
+      color: #aaaaaa;
+      background-color: #cccccc;
+      padding: 10px;
+    }
+
+    /* ❌ Tiny click targets — WCAG requires minimum 44x44px */
+    .tiny-button {
+      padding: 2px 4px;
+      font-size: 10px;
+      cursor: pointer;
+    }
+
+    .books-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+      padding: 40px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .book-card {
+      background: white;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+
+    /* ❌ Images rendered at wrong size — CLS (Cumulative Layout Shift) risk */
+    .book-card img {
+      width: 100%;
+      /* ❌ Missing height attribute — causes layout shift */
+    }
+
+    .book-info {
+      padding: 16px;
+    }
+
+    h2 {
+      margin: 0 0 8px;
+      font-size: 16px;
+    }
+
+    .price {
+      font-weight: bold;
+      color: #e44;
+    }
+
+    footer {
+      text-align: center;
+      padding: 40px;
+      /* ❌ Low contrast footer text */
+      color: #999;
+      background: #ccc;
+    }
+
+    /* ❌ Using !important excessively — specificity hack */
+    .nav a {
+      color: #333 !important;
+      text-decoration: none !important;
+    }
+
+    nav {
+      background: white;
+      padding: 20px 40px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .nav {
+      display: flex;
+      gap: 20px;
+    }
+  </style>
+</head>
+<body>
+  <!-- ❌ No skip-to-content link — keyboard navigation fail -->
+
+  <nav>
+    <!-- ❌ No role="navigation" or aria-label -->
+    <div class="logo">📚 Bookstore</div>
+    <div class="nav">
+      <a href="#">Home</a>
+      <a href="#">Books</a>
+      <a href="#">About</a>
+      <a href="#">Contact</a>
+    </div>
+  </nav>
+
+  <!-- HERO SECTION -->
+  <div class="hero">
+    <!-- ❌ Using <div> instead of <h1> for main heading — SEO and accessibility fail -->
+    <div style="font-size: 48px; font-weight: bold;">Welcome to Our Bookstore</div>
+  </div>
+
+  <!-- ❌ UNOPTIMIZED IMAGE: 4K PNG used at thumbnail size (3840x2160 → displayed at 400px) -->
+  <!-- ❌ No alt attribute — critical accessibility violation (WCAG 1.1.1) -->
+  <!-- ❌ No width/height attributes — causes Cumulative Layout Shift (CLS) -->
+  <!-- ❌ No loading="lazy" — LCP image loaded eagerly but below-the-fold images also eager -->
+  <section class="books-grid">
+
+    <div class="book-card">
+      <img src="images/book1.webp">
+      <!-- ❌ img with no alt -->
+      <div class="book-info">
+        <!-- ❌ Using <b> instead of semantic <strong> -->
+        <h2><b>The Great Gatsby</b></h2>
+        <p class="low-contrast-text">A classic American novel about the roaring twenties and the illusion of the American Dream.</p>
+        <span class="price">$12.99</span>
+        <!-- ❌ Inaccessible button: no type, no aria-label, tiny size -->
+        <button class="tiny-button" onclick="addToCart()">Add</button>
+      </div>
+    </div>
+
+    <div class="book-card">
+      <!-- ❌ img with empty alt (same as no alt for decorative purpose, but this is meaningful content) -->
+      <img src="images/book2.webp" alt="">
+      <div class="book-info">
+        <h2>To Kill a Mockingbird</h2>
+        <p class="low-contrast-text">Harper Lee's Pulitzer Prize winning masterwork of honor and injustice.</p>
+        <span class="price">$10.99</span>
+        <button class="tiny-button" onclick="addToCart()">Add</button>
+      </div>
+    </div>
+
+    <div class="book-card">
+      <img src="images/book3.webp">
+      <!-- ❌ img with no alt -->
+      <div class="book-info">
+        <h2>1984</h2>
+        <p class="low-contrast-text">George Orwell's chilling dystopian novel about totalitarianism and surveillance.</p>
+        <span class="price">$9.99</span>
+        <button class="tiny-button" onclick="addToCart()">Add</button>
+      </div>
+    </div>
+
+    <div class="book-card">
+      <img src="images/book4.webp">
+      <div class="book-info">
+        <h2>Brave New World</h2>
+        <p class="low-contrast-text">Aldous Huxley's dystopian novel set in a futuristic World State.</p>
+        <span class="price">$11.99</span>
+        <button class="tiny-button">Add</button>
+      </div>
+    </div>
+
+    <div class="book-card">
+      <img src="images/book5.webp">
+      <div class="book-info">
+        <h2>The Catcher in the Rye</h2>
+        <p class="low-contrast-text">J.D. Salinger's novel about teenage angst and alienation.</p>
+        <span class="price">$8.99</span>
+        <button class="tiny-button">Add</button>
+      </div>
+    </div>
+
+    <div class="book-card">
+      <img src="images/book6.webp">
+      <div class="book-info">
+        <h2>Of Mice and Men</h2>
+        <p class="low-contrast-text">Steinbeck's novella about the friendship between two displaced migrant workers.</p>
+        <span class="price">$7.99</span>
+        <button class="tiny-button">Add</button>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ❌ Inline event handlers (bad practice, also blocks CSP) -->
+  <!-- ❌ Script in body without defer — still potentially blocking -->
+  <script>
+    // ❌ Synchronous XHR — blocks the main thread
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', 'https://httpbin.org/delay/2', false); // false = synchronous!
+    try { xhr.send(); } catch(e) {}
+
+    // ❌ Unnecessary large computation on main thread at startup
+    function heavyComputation() {
+      var result = 0;
+      for (var i = 0; i < 50000000; i++) {
+        result += Math.sqrt(i);
+      }
+      return result;
+    }
+    // Runs synchronously on page load — causes Total Blocking Time (TBT) spike
+    var waste = heavyComputation();
+    console.log("Wasted computation:", waste);
+
+    function addToCart() {
+      alert('Added to cart!');
+    }
+  </script>
+
+  <!-- ❌ Additional render-blocking script loaded at bottom but still synchronous -->
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  <script src="heavy-unused-library.js"></script>
+
+  <footer>
+    <!-- ❌ Copyright text with terrible contrast ratio -->
+    <p style="color: #bbb; background: #ccc;">© 2026 Bookstore. All rights reserved.</p>
+    <!-- ❌ No contact info, no structured data — SEO fail -->
+  </footer>
+
+</body>
+</html>
